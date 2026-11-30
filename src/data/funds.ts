@@ -1,0 +1,133 @@
+import type { Fund, SipPlan } from '../types/sip';
+
+export const FUNDS: Fund[] = [
+  {
+    id: 'hdfc-flexi-cap',
+    name: 'HDFC Flexi Cap Fund (Direct)',
+    ticker: 'HDFCFLEXI',
+    category: 'Flexi Cap',
+    expectedCagr: 15.5,
+    volatility: 15.2,
+    expenseRatio: 0.76,
+    exitLoadPct: 1.0,
+    stampDutyPct: 0.005,
+    initialNav: 1850.0,
+    color: '#0f766e', // teal-700
+    description: 'Flagship flexi-cap fund investing across large, mid, and small caps (AMFI 118955).',
+  },
+  {
+    id: 'invesco-smallcap',
+    name: 'Invesco India Smallcap Fund (Direct)',
+    ticker: 'INVSCAP',
+    category: 'Small Cap',
+    expectedCagr: 18.2,
+    volatility: 23.5,
+    expenseRatio: 0.42,
+    exitLoadPct: 1.0,
+    stampDutyPct: 0.005,
+    initialNav: 42.5,
+    color: '#e11d48', // rose-600
+    description: 'High-growth, higher-volatility small-cap equity fund (AMFI 145137).',
+  },
+  {
+    id: 'nifty-50',
+    name: 'Nifty 50 Index Fund (Direct)',
+    ticker: 'NIFTY50',
+    category: 'Large Cap Index',
+    expectedCagr: 12.4,
+    volatility: 14.5,
+    expenseRatio: 0.2,
+    exitLoadPct: 0,
+    stampDutyPct: 0.005,
+    initialNav: 215.4,
+    color: '#059669', // emerald-600
+    description: 'Tracks India’s top 50 large-cap companies with ultra-low tracking cost.',
+  },
+  {
+    id: 'sp-500',
+    name: 'S&P 500 Index ETF',
+    ticker: 'SP500',
+    category: 'US Equity Index',
+    expectedCagr: 11.8,
+    volatility: 15.8,
+    expenseRatio: 0.15,
+    exitLoadPct: 0,
+    stampDutyPct: 0.005,
+    initialNav: 542.1,
+    color: '#2563eb', // blue-600
+    description: 'Broad exposure to 500 leading US large-cap equities.',
+  },
+  {
+    id: 'midcap-150',
+    name: 'Nifty Midcap 150 Index',
+    ticker: 'MIDCAP150',
+    category: 'Midcap Index',
+    expectedCagr: 15.2,
+    volatility: 20.5,
+    expenseRatio: 0.45,
+    exitLoadPct: 0.25,
+    stampDutyPct: 0.005,
+    initialNav: 168.8,
+    color: '#7c3aed', // violet-600
+    description: 'Higher growth potential across emerging mid-sized companies with higher volatility.',
+  },
+  {
+    id: 'flexi-cap',
+    name: 'Core Flexi Cap Fund (Direct)',
+    ticker: 'FLEXICAP',
+    category: 'Flexi Cap',
+    expectedCagr: 13.8,
+    volatility: 16.0,
+    expenseRatio: 0.78,
+    exitLoadPct: 1.0,
+    stampDutyPct: 0.005,
+    initialNav: 84.2,
+    color: '#d97706', // amber-600
+    description: 'Actively managed across large, mid, and small caps; carries 1% exit load under 1Y.',
+  },
+  {
+    id: 'gold-etf',
+    name: 'Gold BeES / Sovereign Gold',
+    ticker: 'GOLDBEES',
+    category: 'Gold ETF',
+    expectedCagr: 8.6,
+    volatility: 11.2,
+    expenseRatio: 0.5,
+    exitLoadPct: 0,
+    stampDutyPct: 0.005,
+    initialNav: 64.5,
+    color: '#ca8a04', // yellow-600
+    description: 'Inflation & equity drawdown hedge tracking domestic physical gold prices.',
+  },
+  {
+    id: 'liquid-debt',
+    name: 'Short-Term Liquid & Debt Fund',
+    ticker: 'LIQUID',
+    category: 'Debt / Liquid',
+    expectedCagr: 6.8,
+    volatility: 1.8,
+    expenseRatio: 0.22,
+    exitLoadPct: 0,
+    stampDutyPct: 0.005,
+    initialNav: 100.0,
+    color: '#475569', // slate-600
+    description: 'Low-volatility parking fund for stability and near-term goals.',
+  },
+];
+
+export const DEFAULT_SIPS: SipPlan[] = [
+  {
+    id: 'sip-hdfc',
+    fundId: 'hdfc-flexi-cap',
+    monthlyAmount: 10000,
+    stepUpPct: 0,
+    enabled: true,
+  },
+  {
+    id: 'sip-invesco',
+    fundId: 'invesco-smallcap',
+    monthlyAmount: 10000,
+    stepUpPct: 0,
+    enabled: true,
+  },
+];
