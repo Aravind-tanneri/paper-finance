@@ -15,6 +15,7 @@ interface ProjectionsSectionProps {
   projections: ProjectionMilestone[];
   sips: SipPlan[];
   funds: Fund[];
+  existingPortfolioValue?: number;
   currency: Currency;
 }
 
@@ -22,6 +23,7 @@ export function ProjectionsSection({
   projections,
   sips,
   funds,
+  existingPortfolioValue = 0,
   currency,
 }: ProjectionsSectionProps) {
   const activeSips = sips.filter((s) => s.enabled && s.monthlyAmount > 0);
@@ -62,11 +64,14 @@ export function ProjectionsSection({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-base font-semibold text-ink-900">
-              Projected 1Y · 2Y · 3Y · 5Y Outlook
+              Projected 1Y · 2Y · 3Y · 5Y · 7Y · 10Y Outlook
             </h2>
             <p className="text-xs text-ink-600">
               {weightedExpectedCagr.toFixed(1)}% weighted CAGR · net of{' '}
               {weightedExpenseRatio.toFixed(2)}% avg TER
+              {existingPortfolioValue > 0
+                ? ` · includes current ${formatMoney(existingPortfolioValue, currency, true)} portfolio`
+                : ''}
             </p>
           </div>
 
@@ -82,29 +87,33 @@ export function ProjectionsSection({
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
           {projections.map((p) => (
             <div
               key={p.years}
-              className="rounded-xl border border-paper-300/80 bg-paper-200/70 p-3.5"
+              className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 transition hover:border-slate-300 hover:bg-white"
             >
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-xs font-medium text-ink-600">
-                  {p.years} Year{p.years > 1 ? 's' : ''}
-                </span>
-                <span className="rounded-full bg-paper-100 px-1.5 py-0.5 text-[11px] font-medium text-[#4D7C0F] tabular-nums">
-                  +{p.netReturnPct.toFixed(1)}%
-                </span>
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-600">
+                    {p.years} Year{p.years > 1 ? 's' : ''}
+                  </span>
+                  <span className="rounded-full border border-emerald-200/80 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 tabular-nums">
+                    +{p.netReturnPct.toFixed(1)}%
+                  </span>
+                </div>
+
+                <div className="mt-2.5 text-xl font-bold tracking-tight text-slate-900 tabular-nums">
+                  {formatMoney(p.netValue, currency)}
+                </div>
+                <div className="mt-0.5 text-[11px] font-medium text-slate-500 tabular-nums">
+                  Real <span className="text-slate-700">{formatMoney(p.inflationAdjustedValue, currency, true)}</span>
+                </div>
               </div>
-              <div className="mt-2 text-lg font-semibold tracking-tight text-ink-900 tabular-nums">
-                {formatMoney(p.netValue, currency)}
-              </div>
-              <div className="mt-0.5 text-[11px] font-medium text-ink-600 tabular-nums">
-                Real (6% inf.): {formatMoney(p.inflationAdjustedValue, currency, true)}
-              </div>
-              <div className="mt-1 text-[11px] text-ink-400 tabular-nums">
-                In {formatMoney(p.totalInvested, currency, true)} · Cost{' '}
-                {formatMoney(p.totalCosts, currency, true)}
+
+              <div className="mt-3 flex items-center justify-between border-t border-slate-200/80 pt-2 text-[11px] text-slate-500 tabular-nums">
+                <span>In {formatMoney(p.totalInvested, currency, true)}</span>
+                <span>Cost {formatMoney(p.totalCosts, currency, true)}</span>
               </div>
             </div>
           ))}
@@ -208,20 +217,22 @@ export function ProjectionsSection({
         <div className="mt-4 border-t border-paper-300/70 pt-4">
           <div className="text-xs font-medium text-ink-900">Cumulative Fee Impact</div>
           <div className="mt-2 space-y-2">
-            {projections.slice(0, 3).map((p) => (
-              <div
-                key={p.years}
-                className="flex items-center justify-between text-xs tabular-nums"
-              >
-                <span className="text-ink-600">
-                  {p.years} Year{p.years > 1 ? 's' : ''} (TER + Duty
-                  {p.exitLoadEstimate > 0 ? ' + 1Y Exit' : ''})
-                </span>
-                <span className="font-medium text-paper-600">
-                  ~{formatMoney(p.totalCosts, currency)}
-                </span>
-              </div>
-            ))}
+            {projections
+              .filter((p) => [1, 3, 5, 10].includes(p.years))
+              .map((p) => (
+                <div
+                  key={p.years}
+                  className="flex items-center justify-between text-xs tabular-nums"
+                >
+                  <span className="text-ink-600">
+                    {p.years} Year{p.years > 1 ? 's' : ''} (TER + Duty
+                    {p.exitLoadEstimate > 0 ? ' + 1Y Exit' : ''})
+                  </span>
+                  <span className="font-medium text-paper-600">
+                    ~{formatMoney(p.totalCosts, currency)}
+                  </span>
+                </div>
+              ))}
           </div>
         </div>
 

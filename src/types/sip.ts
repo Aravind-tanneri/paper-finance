@@ -67,7 +67,7 @@ export interface MonthlySnapshot {
 }
 
 export interface ProjectionMilestone {
-  years: 1 | 2 | 3 | 5;
+  years: 1 | 2 | 3 | 5 | 7 | 10;
   months: number;
   totalInvested: number;
   netValue: number;
