@@ -214,13 +214,20 @@ export function simulateSipTimeline(
   return snapshots;
 }
 
+export interface ExistingFundPosition {
+  invested: number;
+  currentValue: number;
+}
+
 /**
- * Smooth expected-CAGR projection for 1Y, 2Y, 3Y, 5Y horizons.
+ * Smooth expected-CAGR projection for 1Y, 2Y, 3Y, 5Y, 7Y, 10Y horizons.
+ * Optionally includes existing portfolio positions that continue compounding.
  */
 export function calculateProjections(
   sips: SipPlan[],
   funds: Fund[],
-  horizons: Array<1 | 2 | 3 | 5> = [1, 2, 3, 5],
+  horizons: Array<1 | 2 | 3 | 5 | 7 | 10> = [1, 2, 3, 5, 7, 10],
+  existingByFund?: Record<string, ExistingFundPosition>,
 ): ProjectionMilestone[] {
   const activeSips = sips.filter((s) => s.enabled && s.monthlyAmount > 0);
   const fundMap = new Map(funds.map((f) => [f.id, f]));
@@ -232,40 +239,46 @@ export function calculateProjections(
     let netValue = 0;
     let stampDuty = 0;
     let exitLoadEstimate = 0;
-    let stcgGain = 0;
-    let ltcgGain = 0;
 
+    const sipByFund = new Map<string, SipPlan[]>();
     for (const sip of activeSips) {
-      const fund = fundMap.get(sip.fundId);
+      const list = sipByFund.get(sip.fundId) ?? [];
+      list.push(sip);
+      sipByFund.set(sip.fundId, list);
+    }
+
+    const allFundIds = new Set<string>([
+      ...sipByFund.keys(),
+      ...Object.keys(existingByFund ?? {}),
+    ]);
+
+    for (const fundId of allFundIds) {
+      const fund = fundMap.get(fundId);
       if (!fund) continue;
 
       const monthlyGrossRate = Math.pow(1 + fund.expectedCagr / 100, 1 / 12) - 1;
       const monthlyNetRate =
         Math.pow(1 + (fund.expectedCagr - fund.expenseRatio) / 100, 1 / 12) - 1;
 
-      let fundNetVal = 0;
-      let fundGrossVal = 0;
-      let fundInvested = 0;
+      const existing = existingByFund?.[fundId];
+      let fundNetVal = existing?.currentValue ?? 0;
+      let fundGrossVal = existing?.currentValue ?? 0;
+      let fundInvested = existing?.invested ?? 0;
       let fundStamp = 0;
+      const fundSips = sipByFund.get(fundId) ?? [];
 
       for (let m = 1; m <= months; m++) {
         const yearIndex = Math.floor((m - 1) / 12);
-        const amt = sip.monthlyAmount * Math.pow(1 + sip.stepUpPct / 100, yearIndex);
-        const duty = amt * (fund.stampDutyPct / 100);
-        const netAmt = amt - duty;
-        const holdingMonths = months - m + 1;
-        const installmentEndVal = netAmt * Math.pow(1 + monthlyNetRate, holdingMonths);
-        const installmentGain = installmentEndVal - amt;
-
-        if (holdingMonths > 12) {
-          ltcgGain += installmentGain;
-        } else {
-          stcgGain += installmentGain;
+        let monthlyAmt = 0;
+        for (const sip of fundSips) {
+          monthlyAmt += sip.monthlyAmount * Math.pow(1 + sip.stepUpPct / 100, yearIndex);
         }
+        const duty = monthlyAmt * (fund.stampDutyPct / 100);
+        const netAmt = monthlyAmt - duty;
 
-        fundInvested += amt;
+        fundInvested += monthlyAmt;
         fundStamp += duty;
-        fundGrossVal = (fundGrossVal + amt) * (1 + monthlyGrossRate);
+        fundGrossVal = (fundGrossVal + monthlyAmt) * (1 + monthlyGrossRate);
         fundNetVal = (fundNetVal + netAmt) * (1 + monthlyNetRate);
       }
 
@@ -280,9 +293,6 @@ export function calculateProjections(
     }
 
     const expenseDrag = Math.max(0, grossValue - netValue - stampDuty);
-    const stcgTax = 0;
-    const ltcgTax = 0;
-    const taxEstimate = 0;
     const totalCosts = expenseDrag + stampDuty + exitLoadEstimate;
     const postTaxValue = netValue - exitLoadEstimate;
     const inflationAdjustedValue = netValue / Math.pow(1.06, years);
@@ -300,9 +310,9 @@ export function calculateProjections(
       expenseDrag,
       stampDuty,
       exitLoadEstimate,
-      stcgTax,
-      ltcgTax,
-      taxEstimate,
+      stcgTax: 0,
+      ltcgTax: 0,
+      taxEstimate: 0,
       postTaxValue,
       inflationAdjustedValue,
       netReturnPct,

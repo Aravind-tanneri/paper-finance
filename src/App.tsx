@@ -3,7 +3,12 @@ import { Toaster, toast } from 'react-hot-toast';
 import { Download, LineChart as LineChartIcon, RefreshCw, RotateCcw, Upload } from 'lucide-react';
 import { DEFAULT_SIPS, FUNDS } from './data/funds';
 import type { Currency, PaperTransaction, SipPlan } from './types/sip';
-import { calculateProjections, calculateXirr, simulateSipTimeline } from './utils/simulator';
+import {
+  calculateProjections,
+  calculateXirr,
+  simulateSipTimeline,
+  type ExistingFundPosition,
+} from './utils/simulator';
 import { exportToExcel, importFromExcel } from './utils/excel';
 import {
   getOfflineFallbackDataset,
@@ -17,6 +22,7 @@ import { ProjectionsSection } from './components/ProjectionsSection';
 import { SipManager } from './components/SipManager';
 import { HoldingsBreakdown } from './components/HoldingsBreakdown';
 import { PaperPortfolioView } from './components/PaperPortfolioView';
+import { AllocationBreakdown } from './components/AllocationBreakdown';
 
 const STORAGE_KEY = 'paper-finance-state-v3';
 
@@ -149,9 +155,35 @@ export function App() {
     return calculateXirr(cashflows);
   }, [snapshots, latestSnapshot]);
 
+  const paperExistingByFund = useMemo(() => {
+    if (activeTab !== 'paper' || state.transactions.length === 0) return undefined;
+    const map: Record<string, ExistingFundPosition> = {};
+    const fundMap = new Map(FUNDS.map((f) => [f.id, f]));
+
+    for (const tx of state.transactions) {
+      const fund = fundMap.get(tx.fundId);
+      if (!fund) continue;
+      const series = marketData.pricesByFund[tx.fundId];
+      const latestPrice =
+        series && series.length > 0 ? series[series.length - 1] : fund.initialNav;
+      const prev = map[tx.fundId] ?? { invested: 0, currentValue: 0 };
+      prev.invested += tx.amount;
+      prev.currentValue += tx.units * latestPrice;
+      map[tx.fundId] = prev;
+    }
+    return map;
+  }, [activeTab, state.transactions, marketData]);
+
+  const existingPortfolioValue = useMemo(
+    () =>
+      Object.values(paperExistingByFund ?? {}).reduce((sum, p) => sum + p.currentValue, 0),
+    [paperExistingByFund],
+  );
+
   const projections = useMemo(
-    () => calculateProjections(state.sips, FUNDS, [1, 2, 3, 5]),
-    [state.sips],
+    () =>
+      calculateProjections(state.sips, FUNDS, [1, 2, 3, 5, 7, 10], paperExistingByFund),
+    [state.sips, paperExistingByFund],
   );
 
   const handleAddSip = (fundId: string, monthlyAmount: number, stepUpPct: number) => {
@@ -427,10 +459,22 @@ export function App() {
           </>
         )}
 
+        <AllocationBreakdown
+          mode={activeTab}
+          sips={state.sips}
+          funds={FUNDS}
+          transactions={state.transactions}
+          marketData={marketData}
+          backtestLatest={latestSnapshot}
+          existingByFund={paperExistingByFund}
+          currency={state.currency}
+        />
+
         <ProjectionsSection
           projections={projections}
           sips={state.sips}
           funds={FUNDS}
+          existingPortfolioValue={existingPortfolioValue}
           currency={state.currency}
         />
 
