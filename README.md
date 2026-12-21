@@ -1,4 +1,8 @@
+
+
 # Paper Finance
+
+https://github.com/user-attachments/assets/f4d24f6a-0823-4a12-b1c8-33026304ee90
 
 A minimal single-page React app for practicing monthly SIPs (Systematic Investment Plans) with paper money on real, delayed market data—before putting in real capital.
 
