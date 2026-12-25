@@ -62,18 +62,49 @@ export function calculateXirr(
   return ((low + high) / 2) * 100;
 }
 
+const MONTH_ABBR_TO_INDEX: Record<string, number> = {
+  jan: 0,
+  feb: 1,
+  mar: 2,
+  apr: 3,
+  may: 4,
+  jun: 5,
+  jul: 6,
+  aug: 7,
+  sep: 8,
+  oct: 9,
+  nov: 10,
+  dec: 11,
+};
+
+/**
+ * Parses a month label like "Dec '21" or "Nov '26" into a Date (1st of that month).
+ * Returns null if the label cannot be parsed.
+ */
+export function parseMonthLabel(label: string): Date | null {
+  const match = /^([A-Za-z]{3})\s+'?(\d{2})$/.exec(label.trim());
+  if (!match) return null;
+  const monthIdx = MONTH_ABBR_TO_INDEX[match[1].toLowerCase()];
+  if (monthIdx === undefined) return null;
+  const year = 2000 + Number(match[2]);
+  return new Date(year, monthIdx, 1);
+}
+
 /**
  * Returns gross & net (after expense ratio) monthly price series
  * starting from `startMonthIdx`.
+ * If `alreadyNetOfTer` is true (e.g. live MFAPI NAVs, which are already published net of TER),
+ * no additional expense ratio drag is subtracted so fees are not double-counted.
  */
 function getHistoricalPriceSlice(
   fund: Fund,
   startMonthIdx: number,
   months: number,
   pricesByFund: Record<string, number[]>,
+  alreadyNetOfTer = false,
 ): { grossPrices: number[]; netPrices: number[] } {
   const series = pricesByFund[fund.id] ?? HISTORICAL_PRICES_BY_FUND[fund.id];
-  const monthlyExpense = fund.expenseRatio / 100 / 12;
+  const monthlyExpense = alreadyNetOfTer ? 0 : fund.expenseRatio / 100 / 12;
 
   if (!series || series.length === 0) {
     return { grossPrices: [fund.initialNav], netPrices: [fund.initialNav] };
@@ -86,8 +117,9 @@ function getHistoricalPriceSlice(
   for (let m = 1; m <= months; m++) {
     const idx = Math.min(series.length - 1, safeStart + m - 1);
     const grossPrice = series[idx];
-    // Apply cumulative monthly expense ratio drag on net price
-    const netPrice = grossPrice * Math.pow(1 - monthlyExpense, m);
+    // Apply cumulative monthly expense ratio drag only when source prices are gross of TER
+    const netPrice =
+      monthlyExpense > 0 ? grossPrice * Math.pow(1 - monthlyExpense, m) : grossPrice;
     grossPrices.push(grossPrice);
     netPrices.push(netPrice);
   }
@@ -113,11 +145,20 @@ export function simulateSipTimeline(
   const activeSips = sips.filter((s) => s.enabled && s.monthlyAmount > 0);
   const fundMap = new Map(funds.map((f) => [f.id, f]));
 
+  const liveFundSet = new Set(marketData?.liveFundIds ?? []);
   const priceSeriesByFund = new Map<string, { grossPrices: number[]; netPrices: number[] }>();
   for (const fund of funds) {
+    const alreadyNetOfTer =
+      marketData?.source === 'live-delayed' && liveFundSet.has(fund.id);
     priceSeriesByFund.set(
       fund.id,
-      getHistoricalPriceSlice(fund, startMonthIdx, clampedMonths, pricesByFund),
+      getHistoricalPriceSlice(
+        fund,
+        startMonthIdx,
+        clampedMonths,
+        pricesByFund,
+        alreadyNetOfTer,
+      ),
     );
   }
 

@@ -6,6 +6,7 @@ import type { Currency, PaperTransaction, SipPlan } from './types/sip';
 import {
   calculateProjections,
   calculateXirr,
+  parseMonthLabel,
   simulateSipTimeline,
   type ExistingFundPosition,
 } from './utils/simulator';
@@ -136,20 +137,31 @@ export function App() {
 
   const backtestXirr = useMemo(() => {
     const cashflows: Array<{ amount: number; date: Date }> = [];
-    const baseDate = new Date(2021, 0, 1);
+    const fallbackStart = new Date(2021, 0, 1);
+    const firstLabelDate =
+      snapshots.length > 1 ? parseMonthLabel(snapshots[1].label) : null;
+    const baseDate = firstLabelDate ?? fallbackStart;
+
     for (let i = 1; i < snapshots.length; i++) {
       const s = snapshots[i];
       if (s.monthlyContribution > 0) {
+        const parsed = parseMonthLabel(s.label);
+        const cfDate =
+          parsed ?? new Date(baseDate.getFullYear(), baseDate.getMonth() + i - 1, 1);
         cashflows.push({
           amount: -s.monthlyContribution,
-          date: new Date(baseDate.getFullYear(), baseDate.getMonth() + i - 1, 1),
+          date: cfDate,
         });
       }
     }
     if (latestSnapshot && latestSnapshot.portfolioValue > 0 && snapshots.length > 1) {
+      const lastParsed = parseMonthLabel(latestSnapshot.label);
+      const endDate = lastParsed
+        ? new Date(lastParsed.getFullYear(), lastParsed.getMonth() + 1, 0)
+        : new Date(baseDate.getFullYear(), baseDate.getMonth() + snapshots.length - 1, 0);
       cashflows.push({
         amount: latestSnapshot.portfolioValue,
-        date: new Date(baseDate.getFullYear(), baseDate.getMonth() + snapshots.length - 2, 28),
+        date: endDate,
       });
     }
     return calculateXirr(cashflows);

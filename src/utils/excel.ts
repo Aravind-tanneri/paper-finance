@@ -130,6 +130,15 @@ export function exportToExcel({
   XLSX.writeFile(wb, 'paper-finance-sip.xlsx');
 }
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isValidIsoDate(value: string): boolean {
+  if (!ISO_DATE_RE.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return false;
+  return parsed.toISOString().slice(0, 10) === value;
+}
+
 export async function importFromExcel(file: File, funds: Fund[]): Promise<ExcelImportResult> {
   const buffer = await file.arrayBuffer();
   const wb = XLSX.read(buffer, { type: 'array' });
@@ -151,7 +160,7 @@ export async function importFromExcel(file: File, funds: Fund[]): Promise<ExcelI
     if (!matchedFund) return;
 
     const monthlyAmount = Number(row.MonthlyAmount);
-    if (Number.isNaN(monthlyAmount) || monthlyAmount <= 0) return;
+    if (!Number.isFinite(monthlyAmount) || monthlyAmount <= 0) return;
 
     const stepUpPct = Number(row.AnnualStepUpPct ?? 0);
     const enabledRaw = String(row.Enabled ?? 'TRUE').trim().toUpperCase();
@@ -160,7 +169,7 @@ export async function importFromExcel(file: File, funds: Fund[]): Promise<ExcelI
       id: `sip-import-${Date.now()}-${idx}`,
       fundId: matchedFund.id,
       monthlyAmount: Math.round(monthlyAmount),
-      stepUpPct: Number.isNaN(stepUpPct) ? 0 : Math.max(0, Math.min(50, stepUpPct)),
+      stepUpPct: !Number.isFinite(stepUpPct) ? 0 : Math.max(0, Math.min(50, stepUpPct)),
       enabled: enabledRaw !== 'FALSE' && enabledRaw !== '0' && enabledRaw !== 'NO',
     });
   });
@@ -182,14 +191,23 @@ export async function importFromExcel(file: File, funds: Fund[]): Promise<ExcelI
       const priceAtBuy = Number(row.PriceAtBuy);
       const stampDuty = Number(row.StampDuty ?? 0);
       const units = Number(row.Units);
-      if (fundId && date && amount > 0 && priceAtBuy > 0 && units > 0) {
+      if (
+        fundById.has(fundId) &&
+        isValidIsoDate(date) &&
+        Number.isFinite(amount) &&
+        amount > 0 &&
+        Number.isFinite(priceAtBuy) &&
+        priceAtBuy > 0 &&
+        Number.isFinite(units) &&
+        units > 0
+      ) {
         transactions.push({
           id: `tx-import-${Date.now()}-${idx}`,
           date,
           fundId,
           amount,
           priceAtBuy,
-          stampDuty: Number.isNaN(stampDuty) ? 0 : stampDuty,
+          stampDuty: Number.isFinite(stampDuty) && stampDuty >= 0 ? stampDuty : 0,
           units,
         });
       }

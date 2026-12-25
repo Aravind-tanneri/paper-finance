@@ -4,6 +4,7 @@ export interface MarketSeriesDataset {
   labels: string[]; // e.g. ["Dec '21", ..., "Nov '26"]
   pricesByFund: Record<string, number[]>;
   dailyPricesByFund?: Record<string, Record<string, number>>; // YYYY-MM-DD -> NAV
+  liveFundIds?: string[]; // fund IDs whose monthly series came from live MFAPI (already net of TER)
   source: 'live-delayed' | 'offline-fallback';
   lastUpdatedDate: string; // e.g. "27-11-2026"
   fetchedAt: number;
@@ -146,16 +147,22 @@ export async function loadDelayedMarketData(forceRefresh = false): Promise<Marke
       })),
     );
 
-    const sp500Res = await fetchSp500Monthly().catch(() => null);
+    // Yahoo Finance proxy (/api/yf) is only wired up in Vite dev server.
+    // In static production builds without a server proxy, skip the request to avoid 404 noise.
+    const sp500Res = import.meta.env.DEV
+      ? await fetchSp500Monthly().catch(() => null)
+      : null;
 
     const fundMaps = new Map<string, Map<string, number>>();
     const dailyPricesByFund: Record<string, Record<string, number>> = {};
+    const liveFundIds: string[] = [];
     let latestDate = '';
 
     for (const entry of mfEntries) {
       if (entry.status === 'fulfilled') {
         fundMaps.set(entry.value.fundId, entry.value.byMonth);
         dailyPricesByFund[entry.value.fundId] = entry.value.byDate;
+        liveFundIds.push(entry.value.fundId);
         if (!latestDate) latestDate = entry.value.latestDate;
       }
     }
@@ -202,6 +209,7 @@ export async function loadDelayedMarketData(forceRefresh = false): Promise<Marke
       labels,
       pricesByFund,
       dailyPricesByFund,
+      liveFundIds,
       source: 'live-delayed',
       lastUpdatedDate: latestDate || labels[labels.length - 1],
       fetchedAt: Date.now(),
@@ -233,24 +241,28 @@ export function getPriceOnOrBeforeDate(
   if (dailyMap && isoDate) {
     if (typeof dailyMap[isoDate] === 'number') return dailyMap[isoDate];
 
-    // Walk back up to 10 days for weekends/market holidays
+    // Walk back up to 10 days for weekends/market holidays (in local calendar date, avoiding UTC shift)
     const base = new Date(`${isoDate}T00:00:00`);
     if (!Number.isNaN(base.getTime())) {
       for (let d = 1; d <= 10; d++) {
         const prev = new Date(base);
         prev.setDate(base.getDate() - d);
-        const key = prev.toISOString().slice(0, 10);
+        const key = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}-${String(prev.getDate()).padStart(2, '0')}`;
         if (typeof dailyMap[key] === 'number') return dailyMap[key];
       }
     }
   }
 
-  // Fallback to monthly label match (e.g. "2026-07-09" -> "Jul '26")
+  // Fallback to monthly label match (handles both "Jul '26" and "Jul 26")
   const parsed = new Date(`${isoDate}T00:00:00`);
   const monthlySeries = marketData.pricesByFund[fundId];
   if (!Number.isNaN(parsed.getTime()) && monthlySeries && monthlySeries.length > 0) {
-    const targetLabel = parsed.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
-    const idx = marketData.labels.indexOf(targetLabel);
+    const targetMonth = parsed.toLocaleDateString('en-US', { month: 'short' }).toLowerCase();
+    const targetYear = String(parsed.getFullYear()).slice(-2);
+    const idx = marketData.labels.findIndex((lbl) => {
+      const normalized = lbl.replace(/'/g, '').trim().toLowerCase();
+      return normalized === `${targetMonth} ${targetYear}`;
+    });
     if (idx !== -1 && typeof monthlySeries[idx] === 'number') {
       return monthlySeries[idx];
     }
